@@ -1,36 +1,65 @@
-# Kambaz Quizzes (server)
+# Kambaz Quizzes API
 
-Node.js, Express and MongoDB API for the Kambaz Quizzes final project (CS 5610, Fall 2026).
-Client repo, live site and team: https://github.com/udayini03/kambaz-quizzes-client
+**CS 5610 Web Development · Fall 2026 · Final Project (Option 1: Kambaz Quizzes)**
 
-## Run locally
+The Node.js and Express API behind Kambaz Quizzes. It stores quizzes and student attempts in MongoDB, decides what each user may see from their session, and scores every attempt on the server.
 
-```bash
-npm install
-cp .env.example .env   # then edit the values
-npm run dev            # http://localhost:4000
-```
-
-`.env` values:
-
-| Name | Example |
+| | Link |
 | --- | --- |
-| `DATABASE_CONNECTION_STRING` | `mongodb://127.0.0.1:27017/kambaz` or an Atlas URL |
-| `CLIENT_URL` | `http://localhost:3000` locally, the Vercel URL in production |
-| `SESSION_SECRET` | any long random string |
-| `SERVER_ENV` | `development` locally; leave unset on Render |
+| **Live API** | https://kambaz-quizzes-server-79a1.onrender.com |
+| **Live site** | https://kambaz-quizzes-client-phi.vercel.app |
+| **Client repo** (team, features, design guide) | https://github.com/udayini03/kambaz-quizzes-client |
+| **Server repo** (this repo) | https://github.com/udayini03/kambaz-quizzes-server |
+
+> Hosted on Render's free tier, which sleeps when idle. The first request after a quiet period can take up to a minute.
+
+## Team
+
+Venkata Sai Udayini Vedantham, Ratnesh Adesh Kherudkar and Jahnavi Umesh (CS5610 SEC 09).
+
+## Built with
+
+Node.js, Express, express-session, Mongoose and MongoDB Atlas, hosted on Render.
 
 ## Quiz API
 
-| Method | Route | Description |
-| --- | --- | --- |
-| GET | `/api/courses/:courseId/quizzes` | A course's quizzes (students: published only) |
-| POST | `/api/courses/:courseId/quizzes` | Create a quiz (faculty) |
-| GET | `/api/quizzes/:quizId` | One quiz with its questions |
-| PUT | `/api/quizzes/:quizId` | Update a quiz (faculty) |
-| DELETE | `/api/quizzes/:quizId` | Delete a quiz (faculty) |
-| POST | `/api/quizzes/:quizId/attempts` | Submit an attempt; scored on the server, attempt limit enforced |
-| GET | `/api/quizzes/:quizId/attempts/latest` | The signed-in user's last attempt |
-| GET | `/api/quizzes/:quizId/attempts/count` | How many attempts the signed-in user has used |
+| Method | Route | What it does | Who |
+| --- | --- | --- | --- |
+| GET | `/api/courses/:courseId/quizzes` | List a course's quizzes. Students only get published ones. | Everyone |
+| POST | `/api/courses/:courseId/quizzes` | Create a quiz with default settings | Faculty |
+| GET | `/api/quizzes/:quizId` | Get one quiz with its questions | Everyone (students: published only) |
+| PUT | `/api/quizzes/:quizId` | Update a quiz, its questions or its published state | Faculty |
+| DELETE | `/api/quizzes/:quizId` | Delete a quiz | Faculty |
+| POST | `/api/quizzes/:quizId/attempts` | Submit answers. The server scores them, enforces the attempt limit and saves the attempt. | Signed-in student |
+| GET | `/api/quizzes/:quizId/attempts/latest` | The signed-in user's most recent attempt | Signed-in student |
+| GET | `/api/quizzes/:quizId/attempts/count` | How many attempts the signed-in user has used | Signed-in student |
 
-Code: `Kambaz/Quizzes/` and `Kambaz/QuizAttempts/` (schema, model, dao, routes).
+The existing Kambaz routes for users, courses, enrollments, modules and assignments are unchanged.
+
+## Data model
+
+| Collection | Main fields |
+| --- | --- |
+| `quizzes` | course, title, description, published, quizType, assignmentGroup, shuffleAnswers, timeLimit, multipleAttempts, howManyAttempts, showCorrectAnswers, accessCode, oneQuestionAtATime, webcamRequired, lockQuestionsAfterAnswering, dueDate, availableDate, untilDate, **questions[]** |
+| questions (inside a quiz) | type (multiple choice, true/false, fill in the blank), title, points, question, choices[] (text, correct), correctBoolean, possibleAnswers[] |
+| `quizAttempts` | quiz, user, course, attemptNumber, answers[] (questionId, answer, correct), score, submittedAt |
+
+A quiz's total points are the sum of its question points.
+
+## Scoring rules
+
+- **Multiple choice:** correct when the chosen answer is the one marked correct.
+- **True / False:** correct when it matches the quiz's answer.
+- **Fill in the blank:** correct when it matches any accepted answer, ignoring capital letters and extra spaces.
+- A student gets **one** attempt, or up to **How Many Attempts** when Multiple Attempts is on. Further submissions are refused.
+
+## Code structure
+
+Each feature follows the same pattern as the rest of Kambaz: `schema.ts` (Mongoose schema), `model.ts` (model), `dao.ts` (database functions) and `routes.ts` (Express routes).
+
+```
+Kambaz/
+├── Quizzes/        quiz CRUD, published-only for students, faculty-only changes
+└── QuizAttempts/   submitting, scoring and counting attempts
+index.ts            registers all routes, CORS and sessions
+```
